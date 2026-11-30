@@ -10,7 +10,7 @@ import { getBalance } from './movementsApi';
 import { ensureRecurringGenerated } from '../recurring/generation';
 import { ModeSelector } from './ModeSelector';
 import { NewEntryForm } from './NewEntryForm';
-import { fetchPeriodSummary } from './period';
+import { fetchPeriodSummary, shiftPeriod } from './period';
 import { PeriodNavigator } from './PeriodNavigator';
 import { PeriodSelector } from './PeriodSelector';
 import { SummaryList } from './SummaryList';
@@ -69,6 +69,8 @@ export function HomePage() {
             emptyText={config.emptyText}
             // Each category row opens its entries for this same period.
             hrefFor={(categoryId) => `/category/${categoryId}${search}`}
+            // Swipe left→right = previous period, right→left = next (same as the ‹ › buttons).
+            onSwipe={(direction) => setAnchor(shiftPeriod(selection, direction))}
           />
         </div>
       )}

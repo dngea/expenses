@@ -5,6 +5,7 @@ import { formatEur, sumDecimals } from "../../shared/lib/format";
 import { CategoryIcon } from "../categories/CategoryIcon";
 import { categoryColors } from "../categories/categoryColors";
 import { DonutChart } from "../../shared/components/DonutChart";
+import { useSwipe, type SwipeDirection } from "../../shared/lib/useSwipe";
 
 interface SummaryListProps {
   rows: CategoryTotal[];
@@ -15,6 +16,8 @@ interface SummaryListProps {
   emptyText?: string;
   /** If given, each category row links there (e.g. to that category's entries). */
   hrefFor?: (categoryId: number) => string;
+  /** Called when the user swipes horizontally over the chart (-1 = back, 1 = forward). */
+  onSwipe?: (direction: SwipeDirection) => void;
 }
 
 export function SummaryList({
@@ -22,6 +25,7 @@ export function SummaryList({
   colorOf,
   iconOf,
   hrefFor,
+  onSwipe,
   emptyText = "Nothing in this period.",
 }: SummaryListProps) {
   const total = sumDecimals(rows.map((r) => r.total));
@@ -32,10 +36,15 @@ export function SummaryList({
   // Biggest spend first, both in the ring and in the list.
   const sorted = [...rows].sort((a, b) => Number(b.total) - Number(a.total));
   const totalNumber = Number(total);
+  // Swiping over the chart moves to the previous/next period (when the parent allows it).
+  const swipe = useSwipe((direction) => onSwipe?.(direction));
 
   return (
     <div className="space-y-4">
-      <div className="bg-surface ring-line rounded-2xl p-5 ring-1">
+      <div
+        {...swipe}
+        className="bg-surface ring-line touch-pan-y rounded-2xl p-5 ring-1 select-none"
+      >
         <DonutChart
           slices={sorted.map((row) => ({
             key: row.category_id,
