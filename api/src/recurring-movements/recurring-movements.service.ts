@@ -12,6 +12,7 @@ import {
   START_END_DATES_ERROR_MESSAGE,
 } from '../common/messages.js';
 import { UpdateRecurringMovementsDto } from './dto/update-recurring-movements.dto.js';
+import { finalization } from 'process';
 
 const RECURRING_MOVEMENTS_JOIN_CATEGORIES_QUERY = `
         SELECT 
@@ -105,6 +106,8 @@ export class RecurringMovementsService {
       description: body.description ?? existing.description,
     };
 
+    const isStartDateEarlier = updated.start_date < existing.start_date;
+
     if (updated.end_date && updated.end_date < updated.start_date) {
       throw new BadRequestException(START_END_DATES_ERROR_MESSAGE);
     }
@@ -120,6 +123,7 @@ export class RecurringMovementsService {
                 end_date = $4,
                 day_of_repeat = $5,
                 description = $6
+                ${isStartDateEarlier ? ', generated_until = NULL' : ''}
             WHERE recurring_movements.id = $7
             `,
         [
@@ -178,20 +182,73 @@ export class RecurringMovementsService {
 
     for (const rule of rules) {
       if (rule.from_date > rule.to_date) continue;
+
+      const [toYear, toMonth] = rule.to_date.split('-').map(Number);
+      let [year, month] = rule.from_date.split('-').map(Number);
+      let occurrenceDateResult = occurrenceDate(
+        year,
+        month,
+        rule.day_of_repeat,
+      );
+
+      // open connection
+      const client = await this.pool.connect();
+
+      try {
+        await client.query('BEGIN');
+
+        // (!) this condition calculates the month, not the day, we need more specificity with an if()
+        while (year * 12 + month <= toYear * 12 + toMonth) {
+          if (
+            occurrenceDateResult >= rule.from_date &&
+            occurrenceDateResult <= rule.to_date
+          ) {
+            await client.query(
+              `
+            INSERT INTO movements (amount, category_id, recurring_movement_id, recurring_movement_date, spent_at)
+            values ($1, $2, $3, $4, $4)
+            ON CONFLICT DO NOTHING
+            `,
+              [rule.amount, rule.category_id, rule.id, occurrenceDateResult],
+            );
+          }
+
+          month = (month % 12) + 1;
+          year = month === 1 ? year + 1 : year;
+          occurrenceDateResult = occurrenceDate(
+            year,
+            month,
+            rule.day_of_repeat,
+          );
+        }
+
+        await client.query(
+          `
+          UPDATE recurring_movements 
+          SET generated_until = $1
+          WHERE recurring_movements.id = $2
+        `,
+          [rule.to_date, rule.id],
+        );
+
+        await client.query('COMMIT');
+      } catch (error) {
+        console.error(error);
+
+        await client.query('ROLLBACK');
+      } finally {
+        client.release();
+      }
     }
 
     // }
-
     // is generated until less than today or less than end date if has it
     // generate movement using post createOne in movements (fill fields of id, date of rcurring movement)
   }
 }
 
-const normalizeDay = (day: number, from: string, to: string) => {
-  if (day <= 28) return day;
-};
-
-const occurrenceDate = (year: number, month: number, day: number) => {
+// normalize the date to the correct day given a specific month and year
+const occurrenceDate = (year: number, month: number, day: number): string => {
   const totalDays = daysInMonth(year, month);
   const occurrenceDay = Math.min(totalDays, day);
 
@@ -199,7 +256,6 @@ const occurrenceDate = (year: number, month: number, day: number) => {
 };
 
 const daysInMonth = (year: number, month: number): number => {
-  //January starts on 0
   const total = new Date(year, month, 0).getDate();
 
   return total;

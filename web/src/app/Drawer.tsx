@@ -3,6 +3,7 @@ import { NavLink } from 'react-router';
 const LINKS = [
   { to: '/', label: 'Home' },
   { to: '/categories', label: 'Categories' },
+  { to: '/recurring', label: 'Recurring' },
   { to: '/account', label: 'Account' },
 ];
 

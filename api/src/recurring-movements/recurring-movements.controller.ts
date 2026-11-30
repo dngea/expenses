@@ -53,6 +53,7 @@ export class RecurringMovementsController {
   }
 
   @Post('generate')
+  @HttpCode(204)
   generateMovement() {
     return this.recurringMovementsService.generateMovements();
   }

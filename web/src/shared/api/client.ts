@@ -60,8 +60,9 @@ export async function apiFetch<T>(
   }
 
   if (!response.ok) throw await toApiError(response);
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  // 204, or any success with an empty body (e.g. a 201 that returns nothing).
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 function buildUrl(path: string, query?: QueryParams): string {

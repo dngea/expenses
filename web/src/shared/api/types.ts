@@ -45,3 +45,28 @@ export interface NewMovement {
   /** `null` clears it when editing. */
   description?: string | null;
 }
+
+/** A rule that creates a movement every month on `day_of_repeat`, from `start_date` until `end_date` (if any). */
+export interface RecurringMovement {
+  id: number;
+  amount: DecimalString;
+  category_id: number;
+  category_name: string;
+  category_icon: string | null;
+  category_color: string | null;
+  start_date: DateString;
+  end_date: DateString | null;
+  /** Day of the month, 1–31. */
+  day_of_repeat: number;
+  description: string | null;
+}
+
+export interface NewRecurringMovement {
+  amount: number;
+  category_id: number;
+  start_date: DateString;
+  /** `null` removes the end date when editing. */
+  end_date?: DateString | null;
+  day_of_repeat: number;
+  description?: string;
+}

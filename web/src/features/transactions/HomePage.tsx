@@ -7,6 +7,7 @@ import { categoryColors } from '../categories/categoryColors';
 import { Balance } from './Balance';
 import { MODES } from './mode';
 import { getBalance } from './movementsApi';
+import { ensureRecurringGenerated } from '../recurring/generation';
 import { ModeSelector } from './ModeSelector';
 import { NewEntryForm } from './NewEntryForm';
 import { fetchPeriodSummary } from './period';
@@ -27,10 +28,14 @@ export function HomePage() {
     [categories.data],
   );
 
-  const balance = useAsync(getBalance, []);
+  // Recurring movements are generated (once per session) before totals are loaded, so they are included.
+  const balance = useAsync(() => ensureRecurringGenerated().then(getBalance), []);
 
   const summary = useAsync(
-    () => fetchPeriodSummary({ period, anchor }, config.getSummary),
+    () =>
+      ensureRecurringGenerated().then(() =>
+        fetchPeriodSummary({ period, anchor }, config.getSummary),
+      ),
     [config, period, anchor],
   );
 
