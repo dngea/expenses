@@ -12,7 +12,6 @@ import {
   START_END_DATES_ERROR_MESSAGE,
 } from '../common/messages.js';
 import { UpdateRecurringMovementsDto } from './dto/update-recurring-movements.dto.js';
-import { finalization } from 'process';
 
 const RECURRING_MOVEMENTS_JOIN_CATEGORIES_QUERY = `
         SELECT 
@@ -205,11 +204,17 @@ export class RecurringMovementsService {
           ) {
             await client.query(
               `
-            INSERT INTO movements (amount, category_id, recurring_movement_id, recurring_movement_date, spent_at)
-            values ($1, $2, $3, $4, $4)
+            INSERT INTO movements (amount, category_id, recurring_movement_id, recurring_movement_date, spent_at, description)
+            values ($1, $2, $3, $4, $4, $5)
             ON CONFLICT DO NOTHING
             `,
-              [rule.amount, rule.category_id, rule.id, occurrenceDateResult],
+              [
+                rule.amount,
+                rule.category_id,
+                rule.id,
+                occurrenceDateResult,
+                rule.description,
+              ],
             );
           }
 
