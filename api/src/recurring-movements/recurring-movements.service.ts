@@ -12,6 +12,7 @@ import {
   START_END_DATES_ERROR_MESSAGE,
 } from '../common/messages.js';
 import { UpdateRecurringMovementsDto } from './dto/update-recurring-movements.dto.js';
+import { occurrenceDate } from './dates.js';
 
 const RECURRING_MOVEMENTS_JOIN_CATEGORIES_QUERY = `
         SELECT 
@@ -251,17 +252,3 @@ export class RecurringMovementsService {
     // generate movement using post createOne in movements (fill fields of id, date of rcurring movement)
   }
 }
-
-// normalize the date to the correct day given a specific month and year
-const occurrenceDate = (year: number, month: number, day: number): string => {
-  const totalDays = daysInMonth(year, month);
-  const occurrenceDay = Math.min(totalDays, day);
-
-  return `${year}-${String(month).padStart(2, '0')}-${String(occurrenceDay).padStart(2, '0')}`;
-};
-
-const daysInMonth = (year: number, month: number): number => {
-  const total = new Date(year, month, 0).getDate();
-
-  return total;
-};
