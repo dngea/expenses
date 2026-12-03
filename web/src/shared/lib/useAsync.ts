@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type DependencyList } from "react";
 
 interface AsyncState<T> {
   data: T | undefined;
@@ -8,23 +8,31 @@ interface AsyncState<T> {
 }
 
 /**
- * Runs `load` on mount and whenever `deps` change. Pass `null` as `load` to skip loading.
- * Stale responses (from earlier deps) are ignored.
+ * Runs `load` on mount and whenever `deps` change (like useEffect). Pass `null` as `load`
+ * to skip loading. Stale responses (from earlier deps) are ignored.
  */
-export function useAsync<T>(load: (() => Promise<T>) | null, deps: unknown[]): AsyncState<T> {
+export function useAsync<T>(
+  load: (() => Promise<T>) | null,
+  deps: DependencyList,
+): AsyncState<T> {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<unknown>();
   const [loading, setLoading] = useState(load !== null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  useEffect(() => {
-    if (!load) {
-      setLoading(false);
-      return;
-    }
-    let active = true;
-    setLoading(true);
+  // When the deps change, reset loading/error during render (React's "adjust state when
+  // a prop changes" pattern) instead of with setState inside the effect.
+  const key = [...deps, reloadKey, load !== null];
+  const [prevKey, setPrevKey] = useState(key);
+  if (!sameDeps(prevKey, key)) {
+    setPrevKey(key);
+    setLoading(load !== null);
     setError(undefined);
+  }
+
+  useEffect(() => {
+    if (!load) return;
+    let active = true;
     load()
       .then((result) => active && setData(result))
       .catch((err: unknown) => active && setError(err))
@@ -32,8 +40,14 @@ export function useAsync<T>(load: (() => Promise<T>) | null, deps: unknown[]): A
     return () => {
       active = false;
     };
-  }, [...deps, reloadKey]);
+    // The caller passes the deps, like useEffect; `load` is a new function each render on purpose.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...deps, reloadKey, load !== null]);
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
   return { data, error, loading, reload };
+}
+
+function sameDeps(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
 }
