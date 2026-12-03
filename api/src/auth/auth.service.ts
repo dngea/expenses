@@ -2,7 +2,6 @@ import {
   Injectable,
   Inject,
   ForbiddenException,
-  BadRequestException,
   UnauthorizedException,
 } from '@nestjs/common';
 import pg from 'pg';

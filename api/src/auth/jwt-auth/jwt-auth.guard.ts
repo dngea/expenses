@@ -25,7 +25,7 @@ export class JwtAuthGuard implements CanActivate {
       request.user = { id: payload.sub };
 
       return true;
-    } catch (error) {
+    } catch {
       // does not match
       throw new UnauthorizedException('Invalid token');
     }
