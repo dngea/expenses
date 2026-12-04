@@ -89,7 +89,7 @@ export function CategoryEntriesPage() {
         )
       )}
 
-      <Sheet title={config.editTitle} open={editing !== null} onClose={() => setEditing(null)}>
+      <Sheet title={config.editTitle} open={editing !== null} onClose={() => setEditing(null)} tall>
         {editing && (
           <EditEntryForm
             key={`${mode}-${editing.id}`}

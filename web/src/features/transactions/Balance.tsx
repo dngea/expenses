@@ -7,7 +7,7 @@ interface BalanceProps {
   balance: DecimalString | undefined;
 }
 
-/** All-time balance (incomes − expenses), shown above the Expenses | Income switch. */
+/** All-time balance (incomes − expenses), shown in the center of the header on the home page. */
 export function Balance({ balance }: BalanceProps) {
   const negative = balance?.startsWith("-") ?? false;
   return (
@@ -18,7 +18,7 @@ export function Balance({ balance }: BalanceProps) {
     >
       <Wallet size={20} className="text-ink-muted" aria-hidden="true" />
       <span
-        className={`text-lg font-semibold tabular-nums ${negative ? "text-red-400" : "text-ink"}`}
+        className={`whitespace-nowrap text-xl font-semibold tabular-nums ${negative ? "text-red-400" : "text-ink"}`}
       >
         {balance === undefined ? "—" : formatEur(balance)}
       </span>

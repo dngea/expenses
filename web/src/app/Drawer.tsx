@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router';
+import { useScrollLock } from '../shared/lib/useScrollLock';
 
 const LINKS = [
   { to: '/', label: 'Home' },
@@ -13,6 +14,8 @@ interface DrawerProps {
 }
 
 export function Drawer({ open, onClose }: DrawerProps) {
+  useScrollLock(open);
+
   return (
     <div className={`fixed inset-0 z-30 ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open}>
       <div

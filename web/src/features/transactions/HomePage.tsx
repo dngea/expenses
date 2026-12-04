@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { HeaderContent } from '../../app/HeaderSlot';
 import { AddButton } from '../../shared/components/AddButton';
 import { ErrorMessages } from '../../shared/components/ErrorMessages';
 import { Sheet } from '../../shared/components/Sheet';
@@ -48,7 +49,9 @@ export function HomePage() {
 
   return (
     <div className="space-y-4 pb-20">
-      <Balance balance={balance.data?.balance} />
+      <HeaderContent>
+        <Balance balance={balance.data?.balance} />
+      </HeaderContent>
 
       <ModeSelector value={mode} onChange={setMode} />
 
@@ -77,8 +80,14 @@ export function HomePage() {
 
       <AddButton label={config.addLabel} onClick={() => setFormOpen(true)} />
 
-      <Sheet title={config.newTitle} open={formOpen} onClose={() => setFormOpen(false)}>
-        <NewEntryForm key={mode} config={config} onCreated={handleCreated} />
+      <Sheet title={config.newTitle} open={formOpen} onClose={() => setFormOpen(false)} tall>
+        <NewEntryForm
+          key={mode}
+          config={config}
+          // Viewing a single day: new entries default to that day instead of today.
+          initialDate={period === 'day' ? anchor : undefined}
+          onCreated={handleCreated}
+        />
       </Sheet>
     </div>
   );

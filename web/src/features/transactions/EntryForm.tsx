@@ -1,7 +1,7 @@
 import { useState, type ReactNode, type SyntheticEvent } from "react";
-import type { NewMovement } from "../../shared/api/types";
+import type { DateString, NewMovement } from "../../shared/api/types";
 import type { ModeConfig } from "./mode";
-import { todayString } from "../../shared/lib/dates";
+import { addDays, todayString, toUtc } from "../../shared/lib/dates";
 import { useAsync } from "../../shared/lib/useAsync";
 import { CategoryPicker } from "../categories/CategoryPicker";
 import { ErrorMessages } from "../../shared/components/ErrorMessages";
@@ -18,11 +18,18 @@ export interface EntryFormValues {
   description: string;
 }
 
-export const EMPTY_ENTRY = (): EntryFormValues => ({
+/** Empty values for a new entry, dated `spentAt` (today by default). */
+export const EMPTY_ENTRY = (spentAt: DateString = todayString()): EntryFormValues => ({
   amount: "",
   categoryId: null,
-  spentAt: todayString(),
+  spentAt,
   description: "",
+});
+
+const shortDateFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
 });
 
 interface EntryFormProps {
@@ -64,6 +71,13 @@ export function EntryForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<unknown>();
 
+  // Quick picks under the date field.
+  const today = todayString();
+  const quickDates = [
+    { label: "Yesterday", date: addDays(today, -1) },
+    { label: "Today", date: today },
+  ];
+
   async function handleSubmit(e: SyntheticEvent) {
     e.preventDefault();
     if (categoryId === null) {
@@ -97,13 +111,14 @@ export function EntryForm({
         </label>
         <input
           id="amount"
-          className={inputClass}
+          className={`${inputClass} py-3 text-2xl font-semibold`}
           inputMode="decimal"
           placeholder="0.00"
           required
           autoFocus={autoFocusAmount}
           value={amount}
-          onChange={(e) => setAmount(e.target.value)}
+          // Only digits and a decimal separator ("," or "."); anything else is dropped as typed/pasted.
+          onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ""))}
         />
       </div>
 
@@ -148,6 +163,23 @@ export function EntryForm({
           value={spentAt}
           onChange={(e) => setSpentAt(e.target.value)}
         />
+        <div className="mt-2 flex gap-2">
+          {quickDates.map(({ label, date }) => (
+            <button
+              key={date}
+              type="button"
+              aria-pressed={spentAt === date}
+              onClick={() => setSpentAt(date)}
+              className={`flex-1 rounded-lg border py-2 text-sm font-medium ${
+                spentAt === date
+                  ? "border-accent bg-surface-2 text-accent-ink"
+                  : "border-line text-ink-muted hover:bg-surface-2"
+              }`}
+            >
+              {label} · {shortDateFormat.format(toUtc(date))}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div>

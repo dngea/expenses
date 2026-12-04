@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ErrorMessages } from './ErrorMessages';
+import { useScrollLock } from '../lib/useScrollLock';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -34,6 +35,7 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  useScrollLock(open);
 
   // Focus "Cancel" on open (safe default for a destructive action) without scrolling anything.
   useEffect(() => {

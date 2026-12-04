@@ -1,18 +1,23 @@
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 import type { NewCategory } from "../../shared/api/types";
 import {
-  CATEGORY_COLOR_KEYS,
+  CATEGORY_COLOR_PICKER_KEYS,
   CATEGORY_COLORS,
   type CategoryColorKey,
 } from "./categoryColors";
 import {
+  CATEGORY_ICON_GROUPS,
   CATEGORY_ICON_KEYS,
   getCategoryIcon,
   type CategoryIconKey,
 } from "./categoryIcons";
 import { CategoryIcon } from "./CategoryIcon";
 import { ErrorMessages } from "../../shared/components/ErrorMessages";
-import { labelClass, primaryButtonClass } from "../../shared/components/ui";
+import {
+  inputClass,
+  labelClass,
+  primaryButtonClass,
+} from "../../shared/components/ui";
 
 export interface CategoryFormValues {
   name: string;
@@ -53,6 +58,7 @@ export function CategoryForm({
   const [color, setColor] = useState<CategoryColorKey>(initialValues.color);
   const [icon, setIcon] = useState<CategoryIconKey>(initialValues.icon);
   const [showAllIcons, setShowAllIcons] = useState(false);
+  const [iconSearch, setIconSearch] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<unknown>();
 
@@ -61,11 +67,31 @@ export function CategoryForm({
   // Collapsed: the first icons, always including the selected one (so editing a category
   // whose icon is further down still shows it).
   const firstIcons = CATEGORY_ICON_KEYS.slice(0, VISIBLE_ICONS);
-  const visibleIcons = showAllIcons
-    ? CATEGORY_ICON_KEYS
-    : firstIcons.includes(icon)
-      ? firstIcons
-      : [...firstIcons.slice(0, VISIBLE_ICONS - 1), icon];
+  const collapsedIcons = firstIcons.includes(icon)
+    ? firstIcons
+    : [...firstIcons.slice(0, VISIBLE_ICONS - 1), icon];
+
+  // Expanded: every group with its title, or a flat list of matches while searching
+  // (by icon name or group name, e.g. "food", "train").
+  const query = iconSearch.trim().toLowerCase();
+  const iconSections: { label?: string; keys: CategoryIconKey[] }[] = !showAllIcons
+    ? [{ keys: collapsedIcons }]
+    : query
+      ? [
+          {
+            keys: CATEGORY_ICON_GROUPS.flatMap((g) =>
+              (Object.keys(g.icons) as CategoryIconKey[]).filter(
+                (key) =>
+                  key.replace(/-/g, " ").includes(query) ||
+                  g.label.toLowerCase().includes(query),
+              ),
+            ),
+          },
+        ]
+      : CATEGORY_ICON_GROUPS.map((g) => ({
+          label: g.label,
+          keys: Object.keys(g.icons) as CategoryIconKey[],
+        }));
 
   async function handleSubmit(e: SyntheticEvent) {
     e.preventDefault();
@@ -106,9 +132,9 @@ export function CategoryForm({
         <div
           role="radiogroup"
           aria-labelledby="category-color-label"
-          className="flex flex-wrap gap-3"
+          className="grid grid-cols-9 gap-2"
         >
-          {CATEGORY_COLOR_KEYS.map((key) => {
+          {CATEGORY_COLOR_PICKER_KEYS.map((key) => {
             const selected = key === color;
             return (
               <button
@@ -118,7 +144,8 @@ export function CategoryForm({
                 aria-checked={selected}
                 aria-label={key}
                 onClick={() => setColor(key)}
-                className={`focus-visible:outline-accent h-9 w-9 rounded-full transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-95 ${
+                title={key}
+                className={`focus-visible:outline-accent aspect-square w-full rounded-full transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-95 ${
                   selected
                     ? "ring-ink ring-offset-surface scale-110 ring-2 ring-offset-2"
                     : ""
@@ -134,45 +161,74 @@ export function CategoryForm({
         <p id="category-icon-label" className={labelClass}>
           Icon
         </p>
+        {showAllIcons && (
+          <input
+            type="search"
+            aria-label="Search icons"
+            placeholder="Search icons (e.g. food, train)"
+            className={`${inputClass} mb-3`}
+            value={iconSearch}
+            onChange={(e) => setIconSearch(e.target.value)}
+          />
+        )}
         <div
           role="radiogroup"
           aria-labelledby="category-icon-label"
-          className="grid grid-cols-6 gap-2 sm:grid-cols-8"
+          className="space-y-3"
         >
-          {visibleIcons.map((key) => {
-            const Icon = getCategoryIcon(key);
-            const selected = key === icon;
-            return (
-              <button
-                key={key}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                aria-label={key}
-                title={key}
-                onClick={() => setIcon(key)}
-                className={`focus-visible:outline-accent flex aspect-square items-center justify-center rounded-full transition-colors focus-visible:outline-2 ${
-                  selected
-                    ? ""
-                    : "text-ink-muted hover:bg-surface-2 hover:text-ink"
-                }`}
-                style={
-                  selected
-                    ? {
-                        backgroundColor: colorValue,
-                        color: "var(--color-page)",
+          {iconSections.map((section, i) => (
+            <div key={section.label ?? i}>
+              {section.label && (
+                <p className="text-ink-faint mb-1 text-xs font-medium tracking-wide uppercase">
+                  {section.label}
+                </p>
+              )}
+              <div className="grid grid-cols-6 gap-2 sm:grid-cols-8">
+                {section.keys.map((key) => {
+                  const Icon = getCategoryIcon(key);
+                  const selected = key === icon;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={key}
+                      title={key}
+                      onClick={() => setIcon(key)}
+                      className={`focus-visible:outline-accent flex aspect-square items-center justify-center rounded-full transition-colors focus-visible:outline-2 ${
+                        selected
+                          ? ""
+                          : "text-ink-muted hover:bg-surface-2 hover:text-ink"
+                      }`}
+                      style={
+                        selected
+                          ? {
+                              backgroundColor: colorValue,
+                              color: "var(--color-page)",
+                            }
+                          : undefined
                       }
-                    : undefined
-                }
-              >
-                <Icon size={20} strokeWidth={2} aria-hidden="true" />
-              </button>
-            );
-          })}
+                    >
+                      <Icon size={20} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+          {iconSections.every((sct) => sct.keys.length === 0) && (
+            <p className="text-ink-muted py-2 text-center text-sm">
+              No icons match “{iconSearch}”.
+            </p>
+          )}
         </div>
         <button
           type="button"
-          onClick={() => setShowAllIcons((v) => !v)}
+          onClick={() => {
+            setShowAllIcons((v) => !v);
+            setIconSearch("");
+          }}
           aria-expanded={showAllIcons}
           className="text-accent-ink mt-2 rounded-lg px-2 py-1 text-sm font-medium hover:bg-surface-2"
         >

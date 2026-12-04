@@ -29,6 +29,15 @@
   --color-series-6: #0ca30c;
   --color-series-7: #9085e9;
   --color-series-8: #e66767;
+  /* Extra category colors (picker only; same mid lightness so dark icons stay readable). */
+  --color-series-9: #2ba6d6;
+  --color-series-10: #6474ea;
+  --color-series-11: #b462d8;
+  --color-series-12: #e47cb8;
+  --color-series-13: #17a59b;
+  --color-series-14: #86b51c;
+  --color-series-15: #d6ac1a;
+  --color-series-16: #b07a4f;
   --color-series-other: #6f857f;
 }
 
