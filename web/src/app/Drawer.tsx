@@ -5,6 +5,7 @@ const LINKS = [
   { to: '/', label: 'Home' },
   { to: '/categories', label: 'Categories' },
   { to: '/recurring', label: 'Recurring' },
+  { to: '/statistics', label: 'Statistics' },
   { to: '/account', label: 'Account' },
 ];
 

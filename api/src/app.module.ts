@@ -7,6 +7,7 @@ import { MovementModule } from './movements/movements.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { HealthModule } from './health/health.module.js';
 import { RecurringMovementsModule } from './recurring-movements/recurring-movements.module.js';
+import { StatisticsModule } from './statistics/statistics.module.js';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { RecurringMovementsModule } from './recurring-movements/recurring-moveme
     AuthModule,
     HealthModule,
     RecurringMovementsModule,
+    StatisticsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

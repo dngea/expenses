@@ -70,3 +70,20 @@ export interface NewRecurringMovement {
   day_of_repeat: number;
   description?: string;
 }
+
+/** One month of `GET /statistics/years/:year`. Months without movements are not sent. */
+export interface MonthStatistics {
+  /** "1"–"12". */
+  month: string;
+  total_income: DecimalString;
+  total_expense: DecimalString;
+  /** total_income − total_expense. */
+  balance: DecimalString;
+  /** Already a percentage ("56.00" = 56 %). `null` when there was no income that month. */
+  saving_percentage: DecimalString | null;
+}
+
+export interface YearStatistics {
+  count: number;
+  data: MonthStatistics[];
+}

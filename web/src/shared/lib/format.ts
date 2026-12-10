@@ -27,3 +27,14 @@ function toCents(value: DecimalString): bigint {
   const cents = BigInt(whole || '0') * 100n + BigInt((fraction + '00').slice(0, 2));
   return negative ? -cents : cents;
 }
+
+const eurWhole = new Intl.NumberFormat('en-IE', {
+  style: 'currency',
+  currency: 'EUR',
+  maximumFractionDigits: 0,
+});
+
+/** Like `formatEur` but rounded to whole euros, for tight spaces (e.g. table columns on phones). */
+export function formatEurWhole(amount: DecimalString): string {
+  return eurWhole.format(amount as Intl.StringNumericLiteral);
+}
