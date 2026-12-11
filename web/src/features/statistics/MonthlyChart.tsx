@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { formatEurWhole } from "../../shared/lib/format";
-import { MONTH_NAMES, type YearMonths } from "./months";
+import { hasMovements, MONTH_NAMES, type YearMonths } from "./months";
 
 type View = "monthly" | "cumulative";
 
@@ -25,7 +25,7 @@ const compactEur = new Intl.NumberFormat("en-IE", {
  * Monthly: income up (green), expenses down (red) and the balance as a dot, per month.
  * Cumulative: the year's running balance at the end of each month.
  * Hover or tap highlights a month (tap selects it, shared with the strip and the table);
- * the exact figures are in the table below.
+ * the exact figures are in the table below. Open months are drawn in gray.
  */
 export function MonthlyChart({
   months,
@@ -37,11 +37,15 @@ export function MonthlyChart({
   const [ref, width] = useWidth<HTMLDivElement>();
 
   // Display only, so plain number math is fine here.
-  const income = months.map((m) => (m ? Number(m.total_income) : 0));
-  const expense = months.map((m) => (m ? Number(m.total_expense) : 0));
-  const balance = months.map((m) => (m ? Number(m.balance) : 0));
+  const income = months.map((m) => Number(m.total_income));
+  const expense = months.map((m) => Number(m.total_expense));
+  const balance = months.map((m) => Number(m.balance));
   // The running balance stops at the last month with movements (no flat line into the future).
-  const lastWithData = months.findLastIndex((m) => m !== undefined);
+  const lastWithData = months.findLastIndex(hasMovements);
+  const lastClosed = Math.min(
+    months.findLastIndex((m) => m.closed),
+    lastWithData,
+  );
   const cumulative = balance.map((_, i) =>
     balance.slice(0, i + 1).reduce((sum, b) => sum + b, 0),
   );
@@ -141,29 +145,40 @@ export function MonthlyChart({
 
             {view === "monthly" ? (
               months.map((m, i) => {
-                if (!m) return null;
+                if (!hasMovements(m)) return null;
                 const w = Math.max(4, Math.min(16, colW * 0.5));
-                const dim = active !== null && active !== i ? 0.4 : 1;
+                const open = !m.closed;
+                const dim =
+                  (active !== null && active !== i ? 0.4 : 1) *
+                  (open ? 0.6 : 1);
                 return (
                   <g key={i} opacity={dim}>
                     {income[i]! > 0 && (
                       <path
                         d={bar(x(i) - w / 2, w, y(0) - 1, y(income[i]!))}
-                        fill="var(--color-emerald-400)"
+                        fill={
+                          open
+                            ? "var(--color-ink-faint)"
+                            : "var(--color-emerald-400)"
+                        }
                       />
                     )}
                     {expense[i]! > 0 && (
                       <path
                         d={bar(x(i) - w / 2, w, y(0) + 1, y(-expense[i]!))}
-                        fill="var(--color-red-400)"
+                        fill={
+                          open ? "var(--color-line)" : "var(--color-red-400)"
+                        }
                       />
                     )}
                     <circle
                       cx={x(i)}
                       cy={y(balance[i]!)}
                       r={4.5}
-                      fill="var(--color-ink)"
-                      stroke="var(--color-surface)"
+                      fill={open ? "var(--color-surface)" : "var(--color-ink)"}
+                      stroke={
+                        open ? "var(--color-ink-muted)" : "var(--color-surface)"
+                      }
                       strokeWidth={2}
                     />
                   </g>
@@ -174,6 +189,7 @@ export function MonthlyChart({
                 points={cumulative
                   .slice(0, lastWithData + 1)
                   .map((v, i) => [x(i), y(v)])}
+                lastClosed={lastClosed}
                 zeroY={y(0)}
                 labels={cumulative.map((v) => formatEurWhole(v.toFixed(2)))}
                 active={
@@ -224,65 +240,87 @@ export function MonthlyChart({
 
 function CumulativeLine({
   points,
+  lastClosed,
   zeroY,
   labels,
   active,
 }: {
   points: [number, number][];
+  /** Later points are open months, drawn dashed in gray. */
+  lastClosed: number;
   zeroY: number;
   /** Formatted running balance per month, shown next to the dot. */
   labels: string[];
   active: number | null;
 }) {
-  const first = points[0];
-  const last = points[points.length - 1];
-  if (!first || !last) return null;
-  const line = points
-    .map(([px, py], i) => `${i ? "L" : "M"}${px},${py}`)
-    .join("");
-  // Colored by where the year ends: red if it ends in a loss, green otherwise.
-  const color =
-    last[1] > zeroY ? "var(--color-red-400)" : "var(--color-emerald-400)";
+  const toPath = (pts: [number, number][]) =>
+    pts.map(([px, py], i) => `${i ? "L" : "M"}${px},${py}`).join("");
+  const closedPoints = points.slice(0, lastClosed + 1);
+  // Starts at the last closed point so both segments join.
+  const openPoints = points.slice(Math.max(0, lastClosed));
+  const first = closedPoints[0];
+  const last = closedPoints[closedPoints.length - 1];
+  const color = !last
+    ? "var(--color-ink-faint)"
+    : last[1] > zeroY
+      ? "var(--color-red-400)"
+      : "var(--color-emerald-400)";
   const dotIndex = active ?? points.length - 1;
   const dot = points[dotIndex];
+  const dotOpen = dotIndex > lastClosed;
   // Label on the side with more room: right of the dot in the first half of the year, left after.
   const labelLeft = dotIndex > 5;
 
   return (
     <g>
-      <defs>
-        <linearGradient id="cumulative-fill" x1="0" x2="0" y1="0" y2="1">
-          <stop
-            offset="0"
-            stopColor={color}
-            stopOpacity={last[1] > zeroY ? 0.05 : 0.3}
+      {first && last && (
+        <>
+          <defs>
+            <linearGradient id="cumulative-fill" x1="0" x2="0" y1="0" y2="1">
+              <stop
+                offset="0"
+                stopColor={color}
+                stopOpacity={last[1] > zeroY ? 0.05 : 0.3}
+              />
+              <stop
+                offset="1"
+                stopColor={color}
+                stopOpacity={last[1] > zeroY ? 0.3 : 0.05}
+              />
+            </linearGradient>
+          </defs>
+          <path
+            d={`M${first[0]},${zeroY}L${toPath(closedPoints).slice(1)}L${last[0]},${zeroY}Z`}
+            fill="url(#cumulative-fill)"
           />
-          <stop
-            offset="1"
-            stopColor={color}
-            stopOpacity={last[1] > zeroY ? 0.3 : 0.05}
+          <path
+            d={toPath(closedPoints)}
+            fill="none"
+            stroke={color}
+            strokeWidth={2}
+            strokeLinejoin="round"
+            strokeLinecap="round"
           />
-        </linearGradient>
-      </defs>
-      <path
-        d={`M${first[0]},${zeroY}L${line.slice(1)}L${last[0]},${zeroY}Z`}
-        fill="url(#cumulative-fill)"
-      />
-      <path
-        d={line}
-        fill="none"
-        stroke={color}
-        strokeWidth={2}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
+        </>
+      )}
+      {openPoints.length > 1 && (
+        <path
+          d={toPath(openPoints)}
+          fill="none"
+          stroke="var(--color-ink-faint)"
+          strokeWidth={2}
+          strokeDasharray="4 4"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+      )}
       {dot && (
         <circle
           cx={dot[0]}
           cy={dot[1]}
           r={4.5}
-          fill={color}
-          stroke="var(--color-surface)"
+          fill={dotOpen ? "var(--color-surface)" : color}
+          stroke={dotOpen ? "var(--color-ink-faint)" : "var(--color-surface)"}
           strokeWidth={2}
         />
       )}
@@ -293,7 +331,7 @@ function CumulativeLine({
           textAnchor={labelLeft ? "end" : "start"}
           fontSize={13}
           fontWeight={700}
-          fill="var(--color-ink)"
+          fill={dotOpen ? "var(--color-ink-faint)" : "var(--color-ink)"}
           paintOrder="stroke"
           stroke="var(--color-surface)"
           strokeWidth={4}

@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import pg from 'pg';
+import { Month } from './statistics.types.js';
+import { getYearTotal } from './statistics.utils.js';
 
 @Injectable()
 export class StatisticsService {
@@ -12,6 +14,7 @@ export class StatisticsService {
   async getOneYear(year: number) {
     const yearFrom = `${year}-01-01`;
     const yearTo = `${year}-12-31`;
+    const date = new Date();
 
     const result = await this.pool.query(
       `
@@ -29,13 +32,42 @@ export class StatisticsService {
         total_income,
         total_expense,
         total_income - total_expense AS balance,
-        ROUND((total_income - total_expense) / NULLIF(total_income, 0), 2) * 100 AS saving_percentage
+        ROUND((total_income - total_expense) / NULLIF(total_income, 0) * 100)  AS saving_percentage
         FROM monthly
         ORDER BY month ASC
         `,
       [yearFrom, yearTo],
     );
 
-    return { count: result.rowCount, data: result.rows };
+    const monthArray = Array.from({ length: 12 }).map((_, i) => i + 1);
+
+    const months: Month[] = monthArray.map((month) => {
+      const row = result.rows.find((row) => Number(row.month) === month);
+
+      // is month finished?
+      const rowMonthIndex = year * 12 + month;
+      const currentMonthIndex = date.getFullYear() * 12 + (date.getMonth() + 1);
+      const isClosed = rowMonthIndex < currentMonthIndex;
+
+      if (!row) {
+        return {
+          month: String(month),
+          total_income: '0',
+          total_expense: '0',
+          balance: '0',
+          saving_percentage: null,
+          closed: isClosed,
+        };
+      }
+
+      return {
+        ...row,
+        closed: isClosed,
+      };
+    });
+
+    const yearTotal = getYearTotal(months);
+
+    return { months, yearTotal };
   }
 }

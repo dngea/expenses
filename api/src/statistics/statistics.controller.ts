@@ -1,6 +1,14 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  UseGuards,
+} from '@nestjs/common';
 import { StatisticsService } from './statistics.service.js';
+import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard.js';
 
+@UseGuards(JwtAuthGuard)
 @Controller('statistics')
 export class StatisticsController {
   // add here the service
@@ -10,8 +18,8 @@ export class StatisticsController {
     this.statisticsService = statisticsService;
   }
 
-  @Get('years/:id')
-  getOneYear(@Param('id') year: number) {
+  @Get('years/:year')
+  getOneYear(@Param('year', ParseIntPipe) year: number) {
     return this.statisticsService.getOneYear(year);
   }
 }

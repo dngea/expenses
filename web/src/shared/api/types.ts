@@ -4,7 +4,6 @@ export type DecimalString = string;
 /** Plain calendar date "YYYY-MM-DD" (no time zone). */
 export type DateString = string;
 
-
 /** Every category and movement is either an expense or an income (`?type=` in the API). */
 export type MovementType = "expense" | "income";
 
@@ -71,19 +70,23 @@ export interface NewRecurringMovement {
   description?: string;
 }
 
-/** One month of `GET /statistics/years/:year`. Months without movements are not sent. */
-export interface MonthStatistics {
-  /** "1"–"12". */
-  month: string;
+export interface PeriodStatistics {
   total_income: DecimalString;
   total_expense: DecimalString;
-  /** total_income − total_expense. */
+
   balance: DecimalString;
-  /** Already a percentage ("56.00" = 56 %). `null` when there was no income that month. */
+
   saving_percentage: DecimalString | null;
 }
 
+export interface MonthStatistics extends PeriodStatistics {
+  month: string;
+
+  closed: boolean;
+}
+
 export interface YearStatistics {
-  count: number;
-  data: MonthStatistics[];
+  months: MonthStatistics[];
+
+  yearTotal: PeriodStatistics;
 }

@@ -10,18 +10,24 @@ export const MONTH_NAMES = Array.from({ length: 12 }, (_, i) =>
   }),
 );
 
-/** The 12 months of a year, January first; `undefined` for a month without movements. */
-export type YearMonths = (MonthStatistics | undefined)[];
+export type YearMonths = MonthStatistics[];
 
-/** The backend only sends months that have movements: spread them over all 12. */
 export function toYearMonths(data: MonthStatistics[]): YearMonths {
-  const byMonth = new Map(data.map((m) => [Number(m.month), m]));
-  return MONTH_NAMES.map((_, i) => byMonth.get(i + 1));
+  return [...data].sort((a, b) => Number(a.month) - Number(b.month));
 }
 
+export function hasMovements(month: MonthStatistics | undefined): boolean {
+  return (
+    month !== undefined &&
+    (Number(month.total_income) !== 0 || Number(month.total_expense) !== 0)
+  );
+}
+
+/** Open months don't count: their rate can still change. */
 export function isGoodSaving(month: MonthStatistics | undefined): boolean {
   return (
-    month?.saving_percentage != null &&
+    month?.closed === true &&
+    month.saving_percentage != null &&
     Number(month.saving_percentage) >= GOOD_SAVING
   );
 }

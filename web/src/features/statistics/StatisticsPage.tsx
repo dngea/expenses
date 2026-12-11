@@ -1,15 +1,21 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import type { DecimalString, MonthStatistics } from "../../shared/api/types";
+import type {
+  DecimalString,
+  MonthStatistics,
+  PeriodStatistics,
+} from "../../shared/api/types";
 import { ErrorMessages } from "../../shared/components/ErrorMessages";
-import {
-  formatEur,
-  formatEurWhole,
-  sumDecimals,
-} from "../../shared/lib/format";
+import { formatEur, formatEurWhole } from "../../shared/lib/format";
 import { useAsync } from "../../shared/lib/useAsync";
 import { MonthlyChart } from "./MonthlyChart";
-import { GOOD_SAVING, isGoodSaving, MONTH_NAMES, toYearMonths } from "./months";
+import {
+  GOOD_SAVING,
+  hasMovements,
+  isGoodSaving,
+  MONTH_NAMES,
+  toYearMonths,
+} from "./months";
 import { MonthStrip } from "./MonthStrip";
 import { getYearStatistics } from "./statisticsApi";
 
@@ -53,18 +59,9 @@ export function StatisticsPage() {
     });
   }
 
-  const rows = stats.data?.data ?? [];
-  const months = toYearMonths(rows);
-  const totals = {
-    income: sumDecimals(rows.map((r) => r.total_income)),
-    expense: sumDecimals(rows.map((r) => r.total_expense)),
-    balance: sumDecimals(rows.map((r) => r.balance)),
-  };
-  // Display only, so plain number math is fine here.
-  const yearSaving =
-    Number(totals.income) > 0
-      ? (Number(totals.balance) / Number(totals.income)) * 100
-      : null;
+  const months = toYearMonths(stats.data?.months ?? []);
+  const totals = stats.data?.yearTotal ?? EMPTY_TOTALS;
+  const yearSaving = toSaving(totals.saving_percentage);
 
   return (
     <div className="space-y-4 pb-8">
@@ -129,10 +126,10 @@ export function StatisticsPage() {
                 <tr className="border-ink-faint/50 bg-surface-2/60 border-t-2 font-semibold">
                   <td className="py-3 pr-1 pl-4 sm:pl-5">Total</td>
                   <td className="px-1 py-3 text-right text-emerald-400">
-                    <Amount value={totals.income} />
+                    <Amount value={totals.total_income} />
                   </td>
                   <td className="px-1 py-3 text-right text-red-400">
-                    <Amount value={totals.expense} />
+                    <Amount value={totals.total_expense} />
                   </td>
                   <td
                     className={`px-1 py-3 text-right ${isNegative(totals.balance) ? "text-red-400" : "text-ink"}`}
@@ -188,8 +185,33 @@ function MonthRow({
     );
   }
 
-  const saving =
-    month.saving_percentage === null ? null : Number(month.saving_percentage);
+  const saving = toSaving(month.saving_percentage);
+
+  if (!month.closed) {
+    return (
+      <tr
+        onClick={onSelect}
+        aria-selected={selected}
+        title="In progress"
+        className={`text-ink-faint cursor-pointer ${stateClass} ${selected ? "bg-surface-2" : ""}`}
+      >
+        <td className="py-2.5 pr-1 pl-4 sm:py-3 sm:pl-5">{name}</td>
+        <td className="px-1 py-2.5 text-right sm:py-3">
+          <OpenAmount value={month.total_income} />
+        </td>
+        <td className="px-1 py-2.5 text-right sm:py-3">
+          <OpenAmount value={month.total_expense} />
+        </td>
+        <td className="px-1 py-2.5 text-right sm:py-3">
+          {hasMovements(month) ? <Amount value={month.balance} /> : "—"}
+        </td>
+        <td className="py-2.5 pr-4 pl-1 text-right sm:py-3 sm:pr-5">
+          {saving === null ? "—" : `${Math.round(saving)}%`}
+        </td>
+      </tr>
+    );
+  }
+
   const good = isGoodSaving(month);
 
   return (
@@ -219,6 +241,11 @@ function MonthRow({
       </td>
     </tr>
   );
+}
+
+/** In an open month a zero means data is still missing. */
+function OpenAmount({ value }: { value: DecimalString }) {
+  return isZero(value) ? <>—</> : <Amount value={value} />;
 }
 
 /** Whole euros on phones (five columns are tight), cents from `sm` up. */
@@ -256,13 +283,8 @@ function YearSummary({
   children,
 }: {
   year: number;
-  totals: {
-    income: DecimalString;
-    expense: DecimalString;
-    balance: DecimalString;
-  };
+  totals: PeriodStatistics;
   saving: number | null;
-  /** Shown at the bottom of the card (the month strip). */
   children?: React.ReactNode;
 }) {
   return (
@@ -279,13 +301,13 @@ function YearSummary({
         <div className="bg-surface-2 rounded-xl px-2 py-3">
           <dt className="text-ink-muted text-xs">Income</dt>
           <dd className="mt-1 font-semibold whitespace-nowrap text-emerald-400 tabular-nums">
-            {formatEurWhole(totals.income)}
+            {formatEurWhole(totals.total_income)}
           </dd>
         </div>
         <div className="bg-surface-2 rounded-xl px-2 py-3">
           <dt className="text-ink-muted text-xs">Expenses</dt>
           <dd className="mt-1 font-semibold whitespace-nowrap text-red-400 tabular-nums">
-            {formatEurWhole(totals.expense)}
+            {formatEurWhole(totals.total_expense)}
           </dd>
         </div>
         <div className="bg-surface-2 rounded-xl px-2 py-3">
@@ -344,5 +366,14 @@ function YearNavigator({
   );
 }
 
+const EMPTY_TOTALS: PeriodStatistics = {
+  total_income: "0",
+  total_expense: "0",
+  balance: "0",
+  saving_percentage: null,
+};
+
+const toSaving = (value: DecimalString | null) =>
+  value === null ? null : Number(value);
 const isNegative = (value: DecimalString) => value.startsWith("-");
 const isZero = (value: DecimalString) => Number(value) === 0;

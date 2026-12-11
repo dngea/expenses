@@ -1,5 +1,6 @@
 import { formatEur } from "../../shared/lib/format";
 import {
+  hasMovements,
   isGoodSaving,
   MONTH_NAMES,
   savingTier,
@@ -34,6 +35,18 @@ export function MonthStrip({ months, selected, onSelect }: MonthStripProps) {
           const name = MONTH_NAMES[i] ?? "";
           const good = isGoodSaving(month);
           const isSelected = selected === i;
+          const filled = hasMovements(month);
+          const open = !month.closed;
+
+          const label = filled
+            ? `${name}: balance ${formatEur(month.balance)}${good ? ", saved 50% or more" : ""}${open ? " (in progress)" : ""}`
+            : `${name}: no movements${open ? " yet" : ""}`;
+
+          const look = !filled
+            ? "border-line text-ink-faint border border-dashed"
+            : open
+              ? "bg-ink-faint/30 text-ink-muted font-semibold"
+              : `text-page font-semibold ${TIER_CLASS[savingTier(month)]}`;
 
           return (
             <button
@@ -41,17 +54,13 @@ export function MonthStrip({ months, selected, onSelect }: MonthStripProps) {
               type="button"
               onClick={() => onSelect(isSelected ? null : i)}
               aria-pressed={isSelected}
-              aria-label={
-                month
-                  ? `${name}: balance ${formatEur(month.balance)}${good ? ", saved 50% or more" : ""}`
-                  : `${name}: no movements`
+              aria-label={label}
+              title={
+                filled
+                  ? `${name} · ${formatEur(month.balance)}${open ? " · in progress" : ""}`
+                  : name
               }
-              title={month ? `${name} · ${formatEur(month.balance)}` : name}
-              className={`focus-visible:outline-accent relative flex aspect-[1/1.35] items-end justify-center rounded-lg pb-1 text-[11px] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 ${
-                month
-                  ? "text-page font-semibold"
-                  : "border-line text-ink-faint border border-dashed"
-              } ${month ? TIER_CLASS[savingTier(month)] : ""} ${
+              className={`focus-visible:outline-accent relative flex aspect-[1/1.35] items-end justify-center rounded-lg pb-1 text-[11px] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 ${look} ${
                 isSelected
                   ? "outline-ink -translate-y-1 outline-2 outline-offset-2"
                   : ""
